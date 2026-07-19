@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import 'local_store.dart';
 
 class CustomerCategory {
   final String code;
@@ -721,7 +725,293 @@ class CashTransaction {
 
 class AppState extends ChangeNotifier {
   AppState() {
-    // Empty state — data diisi manual lewat UI
+    // Empty state — data diisi manual lewat UI / diload dari storage
+  }
+
+  bool _persistEnabled = false;
+  bool _isHydrating = false;
+  Timer? _saveDebounce;
+  bool isLoaded = false;
+
+  /// Load snapshot lokal (SharedPreferences / localStorage web).
+  Future<void> loadFromDisk() async {
+    _isHydrating = true;
+    try {
+      final data = await LocalStore.readRaw();
+      if (data != null) {
+        applyPersistedSnapshot(data);
+      }
+    } catch (_) {
+      // Jika corrupt, biarkan state kosong
+    } finally {
+      _isHydrating = false;
+      _persistEnabled = true;
+      isLoaded = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveNow() async {
+    if (!_persistEnabled) return;
+    try {
+      await LocalStore.writeRaw(LocalStore.exportState(this));
+    } catch (_) {}
+  }
+
+  void _scheduleSave() {
+    if (!_persistEnabled || _isHydrating) return;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 400), () {
+      saveNow();
+    });
+  }
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _scheduleSave();
+  }
+
+  /// Restore full snapshot dari storage (tanpa auto-save di tengah proses).
+  void applyPersistedSnapshot(Map<String, dynamic> data) {
+    _categories
+      ..clear()
+      ..addAll((data['categories'] as List? ?? []).map((e) => '$e'));
+    _units
+      ..clear()
+      ..addAll((data['units'] as List? ?? []).map((e) => '$e'));
+    _shelves
+      ..clear()
+      ..addAll((data['shelves'] as List? ?? []).map((e) => '$e'));
+    _warehouses
+      ..clear()
+      ..addAll((data['warehouses'] as List? ?? []).map((e) => '$e'));
+    if (_warehouses.isEmpty) {
+      _warehouses.add('Gudang Utama');
+    }
+
+    _customerCategories
+      ..clear()
+      ..addAll(_maps(data['customerCategories']).map(LocalStore.customerCategoryFrom));
+    _serviceTypes
+      ..clear()
+      ..addAll(_maps(data['serviceTypes']).map(LocalStore.serviceTypeFrom));
+    _queueTypes
+      ..clear()
+      ..addAll(_maps(data['queueTypes']).map(LocalStore.queueTypeFrom));
+    _labProducts
+      ..clear()
+      ..addAll(_maps(data['labProducts']).map(LocalStore.labProductFrom));
+    _examinationItems
+      ..clear()
+      ..addAll(_maps(data['examinationItems']).map(LocalStore.examinationItemFrom));
+    _taxes
+      ..clear()
+      ..addAll(_maps(data['taxes']).map(LocalStore.taxFrom));
+
+    _products
+      ..clear()
+      ..addAll(_maps(data['products']).map(LocalStore.productFrom));
+
+    Product resolveProduct(Product p) {
+      final idx = _products.indexWhere((x) => x.code == p.code);
+      return idx >= 0 ? _products[idx] : p;
+    }
+
+    _customers
+      ..clear()
+      ..addAll(_maps(data['customers']).map(LocalStore.customerFrom));
+    _salesmen
+      ..clear()
+      ..addAll(_maps(data['salesmen']).map(LocalStore.salesmanFrom));
+    _doctors
+      ..clear()
+      ..addAll(_maps(data['doctors']).map(LocalStore.doctorFrom));
+    _suppliers
+      ..clear()
+      ..addAll(_maps(data['suppliers']).map(LocalStore.supplierFrom));
+
+    _purchasePlans
+      ..clear()
+      ..addAll(_maps(data['purchasePlans']).map(LocalStore.purchasePlanFrom));
+    _purchaseOrders
+      ..clear()
+      ..addAll(_maps(data['purchaseOrders']).map(LocalStore.purchaseOrderFrom));
+
+    _purchaseInvoices
+      ..clear()
+      ..addAll(_maps(data['purchaseInvoices']).map((m) {
+        final inv = LocalStore.purchaseInvoiceFrom(m);
+        return PurchaseInvoice(
+          id: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          distributorName: inv.distributorName,
+          date: inv.date,
+          items: inv.items
+              .map((i) => PurchaseInvoiceItem(
+                    product: resolveProduct(i.product),
+                    quantity: i.quantity,
+                    purchasePrice: i.purchasePrice,
+                    expiredDate: i.expiredDate,
+                    batchNumber: i.batchNumber,
+                    discountPercent: i.discountPercent,
+                    taxPercent: i.taxPercent,
+                    unitCost: i.unitCost,
+                    unitName: i.unitName,
+                  ))
+              .toList(),
+          subtotal: inv.subtotal,
+          tax: inv.tax,
+          total: inv.total,
+          isPaid: inv.isPaid,
+          spNumber: inv.spNumber,
+          officer: inv.officer,
+          invoiceDateStr: inv.invoiceDateStr,
+          receiptDateStr: inv.receiptDateStr,
+          invoiceType: inv.invoiceType,
+          warehouse: inv.warehouse,
+          paymentType: inv.paymentType,
+          cashAccount: inv.cashAccount,
+          invoiceDiscount: inv.invoiceDiscount,
+          cashback: inv.cashback,
+          otherFee: inv.otherFee,
+          notes: inv.notes,
+        );
+      }));
+
+    _purchaseReturns
+      ..clear()
+      ..addAll(_maps(data['purchaseReturns']).map((m) {
+        final r = LocalStore.purchaseReturnFrom(m);
+        return PurchaseReturn(
+          id: r.id,
+          returnDate: r.returnDate,
+          invoiceNumber: r.invoiceNumber,
+          supplierName: r.supplierName,
+          warehouse: r.warehouse,
+          paymentMethod: r.paymentMethod,
+          targetAccount: r.targetAccount,
+          notes: r.notes,
+          items: r.items
+              .map((i) => PurchaseReturnItem(
+                    product: resolveProduct(i.product),
+                    expiredDate: i.expiredDate,
+                    batchNumber: i.batchNumber,
+                    quantity: i.quantity,
+                    unitName: i.unitName,
+                    purchaseCost: i.purchaseCost,
+                    returnPrice: i.returnPrice,
+                    warehouseStock: i.warehouseStock,
+                  ))
+              .toList(),
+          totalAmount: r.totalAmount,
+        );
+      }));
+
+    _transactionHistory
+      ..clear()
+      ..addAll(_maps(data['transactionHistory']).map((m) {
+        final r = LocalStore.receiptFrom(m);
+        return TransactionReceipt(
+          id: r.id,
+          timestamp: r.timestamp,
+          items: r.items
+              .map((i) => CartItem(product: resolveProduct(i.product), quantity: i.quantity))
+              .toList(),
+          subtotal: r.subtotal,
+          discount: r.discount,
+          tax: r.tax,
+          total: r.total,
+          paymentMethod: r.paymentMethod,
+          cashierName: r.cashierName,
+          profit: r.profit,
+          customerName: r.customerName,
+          isCancelled: r.isCancelled,
+        );
+      }));
+
+    _salesReturns
+      ..clear()
+      ..addAll(_maps(data['salesReturns']).map((m) {
+        final r = LocalStore.salesReturnFrom(m);
+        return SalesReturn(
+          id: r.id,
+          returnDate: r.returnDate,
+          originalReceiptId: r.originalReceiptId,
+          customerName: r.customerName,
+          reason: r.reason,
+          items: r.items
+              .map((i) => SalesReturnItem(
+                    product: resolveProduct(i.product),
+                    quantity: i.quantity,
+                    unitPrice: i.unitPrice,
+                  ))
+              .toList(),
+          totalAmount: r.totalAmount,
+          refundMethod: r.refundMethod,
+          officer: r.officer,
+        );
+      }));
+
+    _salesOrders
+      ..clear()
+      ..addAll(_maps(data['salesOrders']).map((m) {
+        final o = LocalStore.salesOrderFrom(m);
+        return SalesOrder(
+          id: o.id,
+          orderDate: o.orderDate,
+          customerName: o.customerName,
+          status: o.status,
+          items: o.items
+              .map((i) => SalesOrderItem(
+                    product: resolveProduct(i.product),
+                    quantity: i.quantity,
+                    unitPrice: i.unitPrice,
+                  ))
+              .toList(),
+          notes: o.notes,
+          officer: o.officer,
+        );
+      }));
+
+    _stockOpnames
+      ..clear()
+      ..addAll(_maps(data['stockOpnames']).map(LocalStore.stockOpnameFrom));
+    _stockAdjustments
+      ..clear()
+      ..addAll(_maps(data['stockAdjustments']).map(LocalStore.stockAdjustmentFrom));
+    _stockTransfers
+      ..clear()
+      ..addAll(_maps(data['stockTransfers']).map(LocalStore.stockTransferFrom));
+
+    _cashAccounts
+      ..clear()
+      ..addAll(_maps(data['cashAccounts']).map(LocalStore.cashAccountFrom));
+    if (_cashAccounts.isEmpty) {
+      _cashAccounts.add(CashAccount(id: 'acc1', name: 'Kas Utama', balance: 0.0));
+    }
+    _cashTransactions
+      ..clear()
+      ..addAll(_maps(data['cashTransactions']).map(LocalStore.cashTxFrom));
+
+    _cart
+      ..clear()
+      ..addAll(_maps(data['cart']).map((m) {
+        final c = LocalStore.cartItemFrom(m);
+        return CartItem(product: resolveProduct(c.product), quantity: c.quantity);
+      }));
+
+    _selectedPaymentMethod = '${data['selectedPaymentMethod'] ?? 'Tunai'}';
+    final disc = data['discount'];
+    _discount = disc is num ? disc.toDouble() : double.tryParse('$disc') ?? 0.0;
+  }
+
+  List<Map<String, dynamic>> _maps(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   // 1b. Core Categories List

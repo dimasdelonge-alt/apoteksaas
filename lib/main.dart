@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
+import 'state/app_state.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await globalAppState.loadFromDisk();
   runApp(const MyApp());
 }
 
