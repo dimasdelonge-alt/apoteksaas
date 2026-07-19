@@ -44,6 +44,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _isSidebarCollapsed = false;
   bool _isDashboardExpanded = true;
   bool _isPembelianExpanded = false;
@@ -55,6 +56,14 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isKontakExpanded = false;
   String _selectedMenu = 'Dashboard Umum';
   final _searchController = TextEditingController();
+
+  void _selectMenu(String title) {
+    setState(() => _selectedMenu = title);
+    // Tutup drawer di mobile setelah pilih menu
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
+  }
 
   // Sidebar Menu Items
   final List<Map<String, dynamic>> _menuItems = [
@@ -253,11 +262,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.of(context).size;
-    final isDesktop = screenSize.width > 1024;
+    final isDesktop = screenSize.width > 900;
+    final isMobile = screenSize.width < 700;
 
-    Widget buildSidebar() {
+    Widget buildSidebar({bool forDrawer = false}) {
+      final collapsed = !forDrawer && _isSidebarCollapsed;
       return Container(
-        width: _isSidebarCollapsed ? 70 : 260,
+        width: forDrawer ? null : (collapsed ? 70 : 260),
         color: AppColors.sidebarBackground,
         child: Column(
           children: [
@@ -276,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     backgroundColor: Colors.white,
                     child: Icon(Icons.store, color: AppColors.primary, size: 24),
                   ),
-                  if (!_isSidebarCollapsed) ...[
+                  if (!collapsed) ...[
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
@@ -308,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             
             // Search Bar (if not collapsed)
-            if (!_isSidebarCollapsed)
+            if (!collapsed)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
                 child: Container(
@@ -354,11 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     return Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: customTap ?? () {
-                          setState(() {
-                            _selectedMenu = title;
-                          });
-                        },
+                        onTap: customTap ?? () => _selectMenu(title),
                         hoverColor: AppColors.sidebarHover,
                         child: Container(
                           height: 40,
@@ -388,11 +395,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              if (badge != null && !_isSidebarCollapsed) ...[
+                              if (badge != null && !collapsed) ...[
                                 badge,
                                 const SizedBox(width: 4),
                               ],
-                              if (hasChevron && !_isSidebarCollapsed)
+                              if (hasChevron && !collapsed)
                                 Icon(
                                   isDashboard && _isDashboardExpanded
                                       ? Icons.expand_less
@@ -430,12 +437,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isDashboardExpanded = !_isDashboardExpanded;
                             if (_isDashboardExpanded) {
                               _selectedMenu = 'Dashboard Umum';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Dashboard';
                             }
                           });
                         }),
-                        if (_isDashboardExpanded && !_isSidebarCollapsed) ...[
+                        if (_isDashboardExpanded && !collapsed) ...[
                           buildMenuItem('Dashboard Umum', Icons.insights, false, paddingLeft: 32.0),
                           buildMenuItem('Dashboard Penjualan', Icons.trending_up, false, paddingLeft: 32.0),
                           buildMenuItem('Dashboard Pembelian', Icons.shopping_bag_outlined, false, paddingLeft: 32.0),
@@ -454,12 +464,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isPembelianExpanded = !_isPembelianExpanded;
                             if (_isPembelianExpanded) {
                               _selectedMenu = 'Faktur Pembelian';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Pembelian';
                             }
                           });
                         }),
-                        if (_isPembelianExpanded && !_isSidebarCollapsed) ...[
+                        if (_isPembelianExpanded && !collapsed) ...[
                           buildMenuItem(
                             'Rencana Pembelian',
                             Icons.playlist_add_check,
@@ -493,12 +506,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isPersediaanExpanded = !_isPersediaanExpanded;
                             if (_isPersediaanExpanded) {
                               _selectedMenu = 'Daftar Produk';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Persediaan';
                             }
                           });
                         }),
-                        if (_isPersediaanExpanded && !_isSidebarCollapsed) ...[
+                        if (_isPersediaanExpanded && !collapsed) ...[
                           buildMenuItem('Daftar Produk', Icons.inventory_2_outlined, false, paddingLeft: 32.0),
                           buildMenuItem('Defecta', Icons.warning_amber_outlined, false, paddingLeft: 32.0),
                           buildMenuItem('Stok Kadaluarsa', Icons.running_with_errors_outlined, false, paddingLeft: 32.0),
@@ -519,12 +535,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isMasterDataExpanded = !_isMasterDataExpanded;
                             if (_isMasterDataExpanded) {
                               _selectedMenu = 'Master Produk';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Master Data';
                             }
                           });
                         }),
-                        if (_isMasterDataExpanded && !_isSidebarCollapsed) ...[
+                        if (_isMasterDataExpanded && !collapsed) ...[
                           buildMenuItem('Master Produk', Icons.inventory_2_outlined, false, paddingLeft: 32.0),
                           buildMenuItem('Master Kategori', Icons.category_outlined, false, paddingLeft: 32.0),
                           buildMenuItem('Master Satuan', Icons.straighten_outlined, false, paddingLeft: 32.0),
@@ -550,12 +569,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isKeuanganExpanded = !_isKeuanganExpanded;
                             if (_isKeuanganExpanded) {
                               _selectedMenu = 'Kas & Bank';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Keuangan';
                             }
                           });
                         }),
-                        if (_isKeuanganExpanded && !_isSidebarCollapsed) ...[
+                        if (_isKeuanganExpanded && !collapsed) ...[
                           buildMenuItem('Kas & Bank', Icons.account_balance, false, paddingLeft: 32.0),
                           buildMenuItem('Jurnal Transaksi', Icons.receipt_long, false, paddingLeft: 32.0),
                           buildMenuItem('Laba Rugi', Icons.show_chart, false, paddingLeft: 32.0),
@@ -573,12 +595,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isLaporanExpanded = !_isLaporanExpanded;
                             if (_isLaporanExpanded) {
                               _selectedMenu = 'Laporan Penjualan';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Laporan';
                             }
                           });
                         }),
-                        if (_isLaporanExpanded && !_isSidebarCollapsed) ...[
+                        if (_isLaporanExpanded && !collapsed) ...[
                           buildMenuItem('Laporan Penjualan', Icons.point_of_sale, false, paddingLeft: 32.0),
                           buildMenuItem('Laporan Pembelian', Icons.shopping_bag, false, paddingLeft: 32.0),
                           buildMenuItem('Kartu Stok', Icons.view_headline, false, paddingLeft: 32.0),
@@ -597,12 +622,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isPenjualanExpanded = !_isPenjualanExpanded;
                             if (_isPenjualanExpanded) {
                               _selectedMenu = 'Kasir';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Penjualan';
                             }
                           });
                         }),
-                        if (_isPenjualanExpanded && !_isSidebarCollapsed) ...[
+                        if (_isPenjualanExpanded && !collapsed) ...[
                           buildMenuItem('Kasir', Icons.point_of_sale, false, paddingLeft: 32.0),
                           buildMenuItem('Pesanan Penjualan', Icons.assignment_outlined, false, paddingLeft: 32.0, badge: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -631,12 +659,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isKontakExpanded = !_isKontakExpanded;
                             if (_isKontakExpanded) {
                               _selectedMenu = 'Pelanggan';
+                              if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                                Navigator.of(context).pop();
+                              }
                             } else {
                               _selectedMenu = 'Kontak';
                             }
                           });
                         }),
-                        if (_isKontakExpanded && !_isSidebarCollapsed) ...[
+                        if (_isKontakExpanded && !collapsed) ...[
                           buildMenuItem('Pelanggan', Icons.person_outline, false, paddingLeft: 32.0),
                           buildMenuItem('Supplier', Icons.local_shipping_outlined, false, paddingLeft: 32.0),
                           buildMenuItem('Dokter', Icons.medical_services_outlined, false, paddingLeft: 32.0),
@@ -651,11 +682,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   return Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedMenu = item['title'];
-                        });
-                      },
+                      onTap: () => _selectMenu(item['title']),
                       hoverColor: AppColors.sidebarHover,
                       child: Container(
                         height: 42,
@@ -673,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               size: 20,
                               color: isSelected ? AppColors.sidebarTextSelected : AppColors.sidebarText,
                             ),
-                            if (!_isSidebarCollapsed) ...[
+                            if (!collapsed) ...[
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -715,7 +742,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             // Sidebar Footer Actions (Billing, Help, Subscription Status, etc.)
-            if (!_isSidebarCollapsed) ...[
+            if (!collapsed) ...[
               const Divider(color: Colors.white10, height: 1),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -833,7 +860,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Scaffold(
-      drawer: !isDesktop ? Drawer(child: buildSidebar()) : null,
+      key: _scaffoldKey,
+      drawer: !isDesktop
+          ? Drawer(
+              width: 280,
+              backgroundColor: AppColors.sidebarBackground,
+              child: SafeArea(child: buildSidebar(forDrawer: true)),
+            )
+          : null,
       body: Row(
         children: [
           // Permanent sidebar on Desktop
@@ -845,135 +879,63 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 // Top Header Panel
                 Container(
-                  height: 60,
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  height: isMobile ? 52 : 60,
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 8.0 : 16.0),
                   color: Colors.white,
                   child: Row(
                     children: [
-                      // Sidebar toggler / Hamburger
                       IconButton(
                         icon: const Icon(Icons.menu),
+                        tooltip: isDesktop ? 'Collapse menu' : 'Buka menu',
                         onPressed: () {
                           if (isDesktop) {
                             setState(() {
                               _isSidebarCollapsed = !_isSidebarCollapsed;
                             });
                           } else {
-                            Scaffold.of(context).openDrawer();
+                            _scaffoldKey.currentState?.openDrawer();
                           }
                         },
                       ),
-                      const SizedBox(width: 8),
-                      
-                      // Session & User Info (Responsive layout)
+                      if (!isMobile) const SizedBox(width: 8),
                       Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final showDetails = constraints.maxWidth > 400;
-                            return Row(
-                              children: [
-                                if (showDetails) ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey[100],
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text(
-                                      'Kode Sesi: B260708-1',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                ],
-                                const Flexible(
-                                  child: Text(
-                                    'Pengguna: Admin',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                        child: Text(
+                          isMobile ? _selectedMenu : 'Pengguna: Admin',
+                          style: TextStyle(
+                            fontSize: isMobile ? 14 : 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-
-                      // Header Right Actions
-                      Row(
-                        children: [
-                          // Tanya AI Button
-                          ElevatedButton.icon(
-                            onPressed: () {},
-                            icon: const Icon(Icons.smart_toy, size: 14, color: AppColors.primary),
-                            label: const Text('Tanya AI', style: TextStyle(fontSize: 11, color: AppColors.primary)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary.withOpacity(0.08),
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                              visualDensity: VisualDensity.compact,
-                            ),
+                      if (!isMobile) ...[
+                        ElevatedButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(Icons.smart_toy, size: 14, color: AppColors.primary),
+                          label: const Text('Tanya AI', style: TextStyle(fontSize: 11, color: AppColors.primary)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary.withOpacity(0.08),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                            visualDensity: VisualDensity.compact,
                           ),
-                          const SizedBox(width: 8),
-                          
-                          // Notification Icon with Badge
-                          Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.notifications_none_outlined, color: AppColors.textPrimary),
-                                onPressed: () {},
-                              ),
-                              Positioned(
-                                right: 6,
-                                top: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                                  child: const Text(
-                                    '6',
-                                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              )
-                            ],
-                          ),
-                          
-                          // WhatsApp Contact
-                          IconButton(
-                            icon: const Icon(Icons.chat_bubble_outline, color: Colors.green),
-                            onPressed: () {},
-                          ),
-                          
-                          // Help Button
-                          IconButton(
-                            icon: const Icon(Icons.help_outline, color: AppColors.textSecondary),
-                            onPressed: () {},
-                          ),
-                          
-                          // Refresh Button
-                          IconButton(
-                            icon: const Icon(Icons.refresh, color: AppColors.textSecondary),
-                            onPressed: () {},
-                          ),
-                          
-                          // Logout Button
-                          IconButton(
-                            icon: const Icon(Icons.logout, color: Colors.redAccent),
-                            onPressed: () {
-                              Navigator.pushReplacementNamed(context, '/login');
-                            },
-                          ),
-                        ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.notifications_none_outlined, color: AppColors.textPrimary),
+                          onPressed: () {},
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.help_outline, color: AppColors.textSecondary),
+                          onPressed: () {},
+                        ),
+                      ],
+                      IconButton(
+                        icon: const Icon(Icons.logout, color: Colors.redAccent),
+                        tooltip: 'Keluar',
+                        onPressed: () {
+                          Navigator.pushReplacementNamed(context, '/login');
+                        },
                       ),
                     ],
                   ),

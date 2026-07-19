@@ -502,15 +502,17 @@ class _CashierScreenState extends State<CashierScreen> {
                   children: [
                     Expanded(child: buildProductSelectionPanel()),
                     const SizedBox(width: 16),
-                    Container(width: 360, child: buildCartPanel()),
+                    SizedBox(width: 360, child: buildCartPanel()),
                   ],
                 );
               } else {
+                // Mobile / tablet: produk di atas, keranjang di bawah (scrollable area)
+                final cartHeight = (constraints.maxHeight * 0.48).clamp(280.0, 420.0);
                 return Column(
                   children: [
-                    Expanded(child: buildProductSelectionPanel()),
-                    const SizedBox(height: 16),
-                    Container(height: 380, child: buildCartPanel()),
+                    Expanded(flex: 1, child: buildProductSelectionPanel()),
+                    const SizedBox(height: 8),
+                    SizedBox(height: cartHeight, child: buildCartPanel()),
                   ],
                 );
               }

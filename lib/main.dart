@@ -16,6 +16,20 @@ class MyApp extends StatelessWidget {
       title: 'Apotek SaaS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      // Scroll/gesture lebih nyaman di touch (mobile browser / PWA)
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        scrollbars: true,
+      ),
+      builder: (context, child) {
+        // Hindari text scale ekstrem di mobile browser
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       initialRoute: '/login',
       routes: {
         '/login': (context) => const LoginScreen(),

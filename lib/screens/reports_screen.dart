@@ -153,7 +153,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Container(
-                        constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+                        constraints: BoxConstraints(minWidth: (MediaQuery.of(context).size.width - 32).clamp(280.0, 1400.0)),
                         child: DataTable(
                           headingRowColor: WidgetStateProperty.all(Colors.grey[50]),
                           columnSpacing: 24,
@@ -229,7 +229,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Container(
-                        constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+                        constraints: BoxConstraints(minWidth: (MediaQuery.of(context).size.width - 32).clamp(280.0, 1400.0)),
                         child: DataTable(
                           headingRowColor: WidgetStateProperty.all(Colors.grey[50]),
                           columnSpacing: 24,
@@ -438,7 +438,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Container(
-                        constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+                        constraints: BoxConstraints(minWidth: (MediaQuery.of(context).size.width - 32).clamp(280.0, 1400.0)),
                         child: DataTable(
                           headingRowColor: WidgetStateProperty.all(Colors.grey[50]),
                           columnSpacing: 24,
