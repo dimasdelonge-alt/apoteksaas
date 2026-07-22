@@ -33,6 +33,7 @@ import 'sales_return_screen.dart';
 import 'rejected_sales_screen.dart';
 import 'sales_order_screen.dart';
 import 'qris_payment_screen.dart';
+import 'settings_screen.dart';
 
 import '../state/app_state.dart';
 
@@ -182,6 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return const DashboardScreen(type: 'Pembelian');
       case 'Dashboard Persediaan':
         return const DashboardScreen(type: 'Persediaan');
+      case 'Pengaturan':
+      case 'Backup & Restore':
+        return const SettingsScreen();
       case 'Home':
       default:
         // Placeholder check for un-implemented submenus
@@ -194,8 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _selectedMenu == 'Keuangan' ||
             _selectedMenu == 'Laporan' ||
             _selectedMenu == 'Analisis' ||
-            _selectedMenu == 'Manajemen Pengguna' ||
-            _selectedMenu == 'Pengaturan') {
+            _selectedMenu == 'Manajemen Pengguna') {
           return _buildPlaceholderView(_selectedMenu);
         }
         return SingleChildScrollView(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -756,6 +757,90 @@ class AppState extends ChangeNotifier {
     try {
       await LocalStore.writeRaw(LocalStore.exportState(this));
     } catch (_) {}
+  }
+
+  /// Export full snapshot as pretty JSON (untuk backup manual / unduh file).
+  String exportBackupJson() {
+    final data = LocalStore.exportState(this);
+    data['exportedAt'] = DateTime.now().toIso8601String();
+    data['app'] = 'apotek_saas';
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
+
+  /// Restore dari string JSON backup. Return pesan error atau null jika sukses.
+  Future<String?> restoreFromJsonString(String raw) async {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return 'Format backup tidak valid (bukan objek JSON).';
+      }
+      final map = Map<String, dynamic>.from(decoded);
+      // Minimal validasi: harus punya salah satu kunci data inti
+      final hasData = map.containsKey('products') ||
+          map.containsKey('categories') ||
+          map.containsKey('transactionHistory') ||
+          map.containsKey('v');
+      if (!hasData) {
+        return 'File JSON bukan backup Apotek SaaS yang dikenali.';
+      }
+
+      _isHydrating = true;
+      applyPersistedSnapshot(map);
+      _isHydrating = false;
+      await LocalStore.writeRaw(LocalStore.exportState(this));
+      notifyListeners();
+      return null;
+    } catch (e) {
+      _isHydrating = false;
+      return 'Gagal memulihkan backup: $e';
+    }
+  }
+
+  /// Hapus semua data bisnis (kembali kosong) + bersihkan storage.
+  Future<void> clearAllData() async {
+    _isHydrating = true;
+    applyPersistedSnapshot({
+      'v': 1,
+      'categories': <String>[],
+      'units': <String>[],
+      'shelves': <String>[],
+      'warehouses': <String>['Gudang Utama'],
+      'customerCategories': <Map>[],
+      'serviceTypes': <Map>[],
+      'queueTypes': <Map>[],
+      'labProducts': <Map>[],
+      'examinationItems': <Map>[],
+      'taxes': <Map>[],
+      'products': <Map>[],
+      'customers': <Map>[],
+      'salesmen': <Map>[],
+      'doctors': <Map>[],
+      'suppliers': <Map>[],
+      'purchasePlans': <Map>[],
+      'purchaseOrders': <Map>[],
+      'purchaseInvoices': <Map>[],
+      'purchaseReturns': <Map>[],
+      'transactionHistory': <Map>[],
+      'salesReturns': <Map>[],
+      'salesOrders': <Map>[],
+      'stockOpnames': <Map>[],
+      'stockAdjustments': <Map>[],
+      'stockTransfers': <Map>[],
+      'cashAccounts': [
+        {'id': 'acc1', 'name': 'Kas Utama', 'balance': 0.0},
+      ],
+      'cashTransactions': <Map>[],
+      'cart': <Map>[],
+      'selectedPaymentMethod': 'Tunai',
+      'discount': 0.0,
+    });
+    _cart.clear();
+    _discount = 0.0;
+    _selectedPaymentMethod = 'Tunai';
+    _isHydrating = false;
+    await LocalStore.clear();
+    await LocalStore.writeRaw(LocalStore.exportState(this));
+    notifyListeners();
   }
 
   void _scheduleSave() {
