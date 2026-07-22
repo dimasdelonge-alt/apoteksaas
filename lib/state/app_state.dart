@@ -1528,7 +1528,18 @@ class AppState extends ChangeNotifier {
 
   // 6. Cart calculations
   double get cartSubtotal => _cart.fold(0, (sum, item) => sum + item.subtotal);
-  double get cartTax => (cartSubtotal - _discount) * 0.11; // 11% PPN Indonesia
+  double get cartTax {
+    double taxSum = 0.0;
+    final totalSub = cartSubtotal;
+    for (var item in _cart) {
+      if (item.product.taxType != 'Non PPN') {
+        final itemDiscount = totalSub > 0 ? (_discount * (item.subtotal / totalSub)) : 0.0;
+        final itemTaxable = (item.subtotal - itemDiscount).clamp(0.0, 999999999.0);
+        taxSum += itemTaxable * 0.11;
+      }
+    }
+    return taxSum;
+  }
   double get cartTotal => (cartSubtotal - _discount) + cartTax;
 
   // 7. Product Management Operations
@@ -1667,7 +1678,7 @@ class AppState extends ChangeNotifier {
     // Calculate real profit: (SellingPrice - PurchasePrice) * quantity - discount
     final double totalHpp = soldItems.fold(0.0, (sum, item) => sum + (item.product.purchasePrice * item.quantity));
     final double subtotal = soldItems.fold(0.0, (sum, item) => sum + item.subtotal);
-    final double tax = (subtotal - _discount) * 0.11;
+    final double tax = cartTax;
     final double total = (subtotal - _discount) + tax;
     final double transactionProfit = (subtotal - totalHpp) - _discount;
     final now = DateTime.now();

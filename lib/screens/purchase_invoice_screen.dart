@@ -90,11 +90,29 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
   }
 
   double _calculateTotalTax(double subtotal) {
-    if (_selectedInvoiceType == 'Harga Sudah Termasuk Pajak') {
-      return (subtotal / 1.11) * 0.11;
-    } else {
-      return subtotal * 0.11;
+    if (_selectedInvoiceType == 'Non PPN (Tanpa Pajak)') {
+      return 0.0;
     }
+    double taxSum = 0.0;
+    for (var r in _invoiceRows) {
+      final prod = r['product'] as Product?;
+      if (prod != null) {
+        final qty = r['quantity'] as int;
+        final price = r['purchasePrice'] as double;
+        final disc = r['discountPercent'] as double;
+        final lineSub = qty * price * (1 - (disc / 100));
+        final taxPct = r['taxPercent'] as double? ?? (prod.taxType == 'Non PPN' ? 0.0 : 11.0);
+
+        if (taxPct > 0) {
+          if (_selectedInvoiceType == 'Harga Sudah Termasuk Pajak') {
+            taxSum += (lineSub / 1.11) * 0.11;
+          } else {
+            taxSum += lineSub * (taxPct / 100);
+          }
+        }
+      }
+    }
+    return taxSum;
   }
 
   double _calculateGrandTotal(double subtotal) {
@@ -110,12 +128,11 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
     final otherFee = double.tryParse(_otherFeeController.text) ?? 0.0;
     final cashback = double.tryParse(_cashbackController.text) ?? 0.0;
 
-    double taxVal = 0.0;
     if (_selectedInvoiceType == 'Harga Belum Termasuk Pajak') {
-      taxVal = (subtotal - discVal) * 0.11;
+      final taxVal = _calculateTotalTax(subtotal);
       return (subtotal - discVal) + taxVal + otherFee - cashback;
     } else {
-      // Inclusive
+      // Inclusive or Non PPN
       return (subtotal - discVal) + otherFee - cashback;
     }
   }
@@ -706,6 +723,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                         items: const [
                           DropdownMenuItem(value: 'Harga Belum Termasuk Pajak', child: Text('Harga Belum Termasuk Pajak')),
                           DropdownMenuItem(value: 'Harga Sudah Termasuk Pajak', child: Text('Harga Sudah Termasuk Pajak')),
+                          DropdownMenuItem(value: 'Non PPN (Tanpa Pajak)', child: Text('Non PPN (Tanpa Pajak)')),
                         ],
                         onChanged: (v) {
                           setState(() {
@@ -929,22 +947,32 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                               Expanded(
                                 child: Container(
                                   height: 32,
-                                  child: DropdownButtonFormField<String>(
-                                    value: row['unit'],
-                                    decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 4)),
-                                    style: const TextStyle(fontSize: 11, color: Colors.black),
-                                    items: [
-                                      DropdownMenuItem(value: row['unit'], child: Text(row['unit'], style: const TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'STRIP', child: Text('STRIP', style: TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'BTL', child: Text('BTL', style: TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'BOX', child: Text('BOX', style: TextStyle(fontSize: 10))),
-                                    ],
-                                    onChanged: (v) {
-                                      if (v != null) {
-                                        setState(() {
-                                          row['unit'] = v;
-                                        });
-                                      }
+                                  child: Builder(
+                                    builder: (context) {
+                                      final currentUnit = (row['unit'] as String?)?.toUpperCase() ?? 'STRIP';
+                                      final availableUnits = <String>{
+                                        currentUnit,
+                                        ...globalAppState.units.map((u) => u.toUpperCase()),
+                                        'STRIP', 'BTL', 'BOX', 'PCS', 'BOTOL', 'TABLET', 'PACK'
+                                      }.where((u) => u.trim().isNotEmpty).toList();
+
+                                      return DropdownButtonFormField<String>(
+                                        key: ValueKey('unit_${prod?.code}_$index'),
+                                        value: availableUnits.contains(currentUnit) ? currentUnit : availableUnits.first,
+                                        decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 4)),
+                                        style: const TextStyle(fontSize: 11, color: Colors.black),
+                                        items: availableUnits.map((u) => DropdownMenuItem(
+                                          value: u,
+                                          child: Text(u, style: const TextStyle(fontSize: 10)),
+                                        )).toList(),
+                                        onChanged: (v) {
+                                          if (v != null) {
+                                            setState(() {
+                                              row['unit'] = v;
+                                            });
+                                          }
+                                        },
+                                      );
                                     },
                                   ),
                                 ),
@@ -956,7 +984,8 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                                 child: Container(
                                   height: 32,
                                   child: TextFormField(
-                                    initialValue: '${row['purchasePrice'].round()}',
+                                    key: ValueKey('price_${prod?.code}_${row['purchasePrice']}_$index'),
+                                    initialValue: '${(row['purchasePrice'] as double).round()}',
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6)),
                                     style: const TextStyle(fontSize: 11),
@@ -991,11 +1020,27 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
 
                               // Pajak (PPN) info/toggle
                               Expanded(
-                                child: Container(
-                                  height: 32,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: Colors.green[50], borderRadius: BorderRadius.circular(4)),
-                                  child: const Text('11% PPN', style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold)),
+                                child: Builder(
+                                  builder: (context) {
+                                    final taxPct = row['taxPercent'] as double? ?? (prod?.taxType == 'Non PPN' ? 0.0 : 11.0);
+                                    final isNonPpn = taxPct == 0 || prod?.taxType == 'Non PPN';
+                                    return Container(
+                                      height: 32,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: isNonPpn ? Colors.grey[100] : Colors.green[50],
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        isNonPpn ? 'Non PPN' : '${taxPct.round()}% PPN',
+                                        style: TextStyle(
+                                          color: isNonPpn ? Colors.grey[700] : Colors.green,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -1669,6 +1714,7 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                             subtitle: Text('SKU: ${p.code} | Harga Beli: ${formatRupiah(p.purchasePrice)}'),
                             trailing: const Icon(Icons.chevron_right, size: 16),
                             onTap: () {
+                              final taxPct = p.taxType == 'Non PPN' ? 0.0 : 11.0;
                               setState(() {
                                 if (rowIndex >= _invoiceRows.length) {
                                   _invoiceRows.add({
@@ -1679,12 +1725,13 @@ class _PurchaseInvoiceScreenState extends State<PurchaseInvoiceScreen> {
                                     'unit': p.unit.toUpperCase(),
                                     'purchasePrice': p.purchasePrice > 0 ? p.purchasePrice : p.sellingPrice * 0.7,
                                     'discountPercent': 0.0,
-                                    'taxPercent': 11.0,
+                                    'taxPercent': taxPct,
                                   });
                                 } else {
                                   _invoiceRows[rowIndex]['product'] = p;
                                   _invoiceRows[rowIndex]['purchasePrice'] = p.purchasePrice > 0 ? p.purchasePrice : p.sellingPrice * 0.7;
                                   _invoiceRows[rowIndex]['unit'] = p.unit.toUpperCase();
+                                  _invoiceRows[rowIndex]['taxPercent'] = taxPct;
                                 }
                               });
                               Navigator.pop(context);

@@ -691,22 +691,31 @@ class _PurchaseReturnScreenState extends State<PurchaseReturnScreen> {
                               Expanded(
                                 child: Container(
                                   height: 32,
-                                  child: DropdownButtonFormField<String>(
-                                    value: row['unit'],
-                                    decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 4)),
-                                    style: const TextStyle(fontSize: 11, color: Colors.black),
-                                    items: [
-                                      DropdownMenuItem(value: row['unit'], child: Text(row['unit'], style: const TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'STRIP', child: Text('STRIP', style: TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'BTL', child: Text('BTL', style: TextStyle(fontSize: 10))),
-                                      const DropdownMenuItem(value: 'BOX', child: Text('BOX', style: TextStyle(fontSize: 10))),
-                                    ],
-                                    onChanged: (v) {
-                                      if (v != null) {
-                                        setState(() {
-                                          row['unit'] = v;
-                                        });
-                                      }
+                                  child: Builder(
+                                    builder: (context) {
+                                      final currentUnit = (row['unit'] as String?)?.toUpperCase() ?? 'STRIP';
+                                      final availableUnits = <String>{
+                                        currentUnit,
+                                        ...globalAppState.units.map((u) => u.toUpperCase()),
+                                        'STRIP', 'BTL', 'BOX', 'PCS', 'BOTOL', 'TABLET', 'PACK'
+                                      }.where((u) => u.trim().isNotEmpty).toList();
+
+                                      return DropdownButtonFormField<String>(
+                                        value: availableUnits.contains(currentUnit) ? currentUnit : availableUnits.first,
+                                        decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 4)),
+                                        style: const TextStyle(fontSize: 11, color: Colors.black),
+                                        items: availableUnits.map((u) => DropdownMenuItem(
+                                          value: u,
+                                          child: Text(u, style: const TextStyle(fontSize: 10)),
+                                        )).toList(),
+                                        onChanged: (v) {
+                                          if (v != null) {
+                                            setState(() {
+                                              row['unit'] = v;
+                                            });
+                                          }
+                                        },
+                                      );
                                     },
                                   ),
                                 ),
